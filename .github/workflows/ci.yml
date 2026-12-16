@@ -1,0 +1,38 @@
+name: ci
+
+on:
+    push:
+        branches:
+            - main
+    pull_request:
+        branches:
+            - main
+
+jobs:
+    test:
+        runs-on: ubuntu-latest
+        defaults:
+            run:
+                working-directory: isometry-nuxt-auth
+        steps:
+            - uses: actions/checkout@v7
+              with:
+                  path: isometry-nuxt-auth
+            - uses: actions/checkout@v7
+              with:
+                  repository: CTRL-Neo-Studios/client-server-utils
+                  path: client-server-utils
+                  persist-credentials: false
+            - uses: actions/setup-node@v7
+              with:
+                  node-version: 24.21.0
+            - uses: oven-sh/setup-bun@v2
+              with:
+                  bun-version: 1.4.5
+            - run: bun install --frozen-lockfile && bun run prepack
+              working-directory: client-server-utils
+            - run: bun install --frozen-lockfile
+            - run: bun run dev:prepare
+            - run: bun run lint
+            - run: bun run test:types
+            - run: bun run test

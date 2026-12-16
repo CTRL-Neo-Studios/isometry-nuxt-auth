@@ -1,0 +1,89 @@
+{
+	"name": "@type32/isometry-nuxt-auth",
+	"version": "0.1.0",
+	"description": "Self-hosted authentication for Nuxt with Better Auth and NuxtHub.",
+	"license": "MIT",
+	"workspaces": [
+		"playground"
+	],
+	"files": [
+		"dist",
+		"!dist/runtime/server/tsconfig.json"
+	],
+	"type": "module",
+	"main": "./dist/module.mjs",
+	"exports": {
+		".": {
+			"types": "./dist/types.d.mts",
+			"import": "./dist/module.mjs"
+		}
+	},
+	"scripts": {
+		"prepack": "nuxt-module-build build",
+		"dev": "bun run dev:prepare && nuxt dev playground",
+		"dev:build": "nuxt build playground",
+		"dev:prepare": "nuxt-module-build build --stub && nuxt prepare playground && nuxt prepare test/fixtures/authorization",
+		"release": "bun run lint && bun run test && bun run prepack && changelogen --release && bun publish && git push --follow-tags",
+		"lint": "vp lint .",
+		"test": "vp test run",
+		"test:watch": "vp test watch",
+		"test:types": "vue-tsc --noEmit && vue-tsc --noEmit -p playground && tsc --noEmit -p test/fixtures/authorization",
+		"prepare": "vp config"
+	},
+	"dependencies": {
+		"@nuxt/kit": "^4.7.1",
+		"@nuxtjs/better-auth": "0.3.19",
+		"h3": "^1.15.11",
+		"jose": "^6.3.1",
+		"nodemailer": "^10.6.7",
+		"pkg-types": "^2.4.0",
+		"zod": "^4.6.7"
+	},
+	"devDependencies": {
+		"@libsql/client": "^0.18.0",
+		"@nuxt/devtools": "^3.4.2",
+		"@nuxt/module-builder": "^1.0.3",
+		"@nuxt/schema": "^4.7.1",
+		"@nuxt/test-utils": "^4.3.3",
+		"@nuxthub/core": "0.10.16",
+		"@type32/nuxt-cs-utils": "file:../client-server-utils",
+		"@types/node": "latest",
+		"@types/nodemailer": "^8.0.2",
+		"@types/smtp-server": "^3.5.13",
+		"auth": "1.7.29",
+		"better-auth": "1.7.29",
+		"changelogen": "^0.6.2",
+		"drizzle-kit": "^0.31.11",
+		"drizzle-orm": "^0.45.4",
+		"nuxt": "^4.7.1",
+		"smtp-server": "^3.21.12",
+		"typescript": "^6.0.3",
+		"vite": "npm:@voidzero-dev/vite-plus-core@8.3.8000",
+		"vite-plus": "1.7.0",
+		"vitest": "5.1.0",
+		"vue-tsc": "^3.3.12"
+	},
+	"peerDependencies": {
+		"@nuxthub/core": "^0.10.16",
+		"@type32/nuxt-cs-utils": "^2.2.3",
+		"better-auth": "1.7.29",
+		"drizzle-orm": "^0.45.4",
+		"nuxt": "^4.7.1"
+	},
+	"peerDependenciesMeta": {
+		"@type32/nuxt-cs-utils": {
+			"optional": true
+		}
+	},
+	"overrides": {
+		"vite": "npm:@voidzero-dev/vite-plus-core@8.3.8000",
+		"vitest": "5.1.0"
+	},
+	"devEngines": {
+		"packageManager": {
+			"name": "bun",
+			"version": "1.4.5",
+			"onFail": "download"
+		}
+	}
+}

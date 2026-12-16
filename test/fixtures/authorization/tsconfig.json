@@ -1,0 +1,4 @@
+{
+	"extends": "./.nuxt/tsconfig.server.json",
+	"files": ["nuxt.config.ts", ".nuxt/types/modules.d.ts"]
+}

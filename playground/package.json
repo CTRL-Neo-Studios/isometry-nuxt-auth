@@ -1,0 +1,23 @@
+{
+	"name": "isometry-playground",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"dev": "nuxt dev",
+		"build": "nuxt build",
+		"db:generate": "nuxt-db generate",
+		"db:migrate": "nuxt-db migrate"
+	},
+	"dependencies": {
+		"@libsql/client": "^0.18.0",
+		"@nuxthub/core": "0.10.16",
+		"@type32/isometry-nuxt-auth": "workspace:*",
+		"better-auth": "1.7.29",
+		"drizzle-orm": "^0.45.4",
+		"nuxt": "^4.7.1"
+	},
+	"devDependencies": {
+		"auth": "1.7.29",
+		"drizzle-kit": "^0.31.11"
+	}
+}
