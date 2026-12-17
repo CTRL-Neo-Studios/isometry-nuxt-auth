@@ -27,7 +27,7 @@
 		"lint": "vp lint .",
 		"test": "vp test run",
 		"test:watch": "vp test watch",
-		"test:types": "vue-tsc --noEmit && vue-tsc --noEmit -p playground && tsc --noEmit -p test/fixtures/authorization",
+		"test:types": "vue-tsc --noEmit && vue-tsc --noEmit -p playground && tsc --noEmit -p playground/server && tsc --noEmit -p test/fixtures/authorization",
 		"prepare": "vp config"
 	},
 	"dependencies": {

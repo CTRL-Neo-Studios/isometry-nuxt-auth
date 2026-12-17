@@ -6,8 +6,8 @@
 		"skipLibCheck": true,
 		"types": ["node", "@nuxthub/core"],
 		"paths": {
-			"#imports": ["./test/fixtures/authorization/.nuxt/types/nitro-imports.d.ts"],
 			"#isometry/config": ["./test/fixtures/authorization/.nuxt/isometry/features.d.ts"],
+			"#isometry/server": ["./test/fixtures/authorization/.nuxt/isometry/server.d.ts"],
 			"hub:db": ["./test/fixtures/authorization/node_modules/@nuxthub/db/db.d.ts"]
 		}
 	},

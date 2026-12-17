@@ -42,6 +42,19 @@ export async function setupAuthorization(options: AuthorizationOptions, nuxt: Nu
 			`export declare const roles: boolean\nexport declare const permissions: readonly ${ids}\n`,
 	});
 	nuxt.options.alias["#isometry/config"] = config.dst;
+
+	// App route types load the server sources too, but their #imports only contains client APIs.
+	nuxt.options.alias["#isometry/server"] = addTemplate({
+		filename: "isometry/server.js",
+		write: true,
+		getContents: () => `export { requireUserSession, useRuntimeConfig } from "#imports"`,
+	}).dst;
+	addTemplate({
+		filename: "isometry/server.d.ts",
+		write: true,
+		getContents: () =>
+			`export { requireUserSession, useRuntimeConfig } from "../types/nitro-imports"`,
+	});
 	if (policies) {
 		const { version } = await readPackageJSON("@type32/nuxt-cs-utils/runtime", {
 			url: nuxt.options.rootDir,

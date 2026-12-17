@@ -1,5 +1,5 @@
-import { requireUserSession } from "#imports";
 import { roles, permissions } from "#isometry/config";
+import { requireUserSession } from "#isometry/server";
 import { eq } from "drizzle-orm";
 import { createError, type H3Event } from "h3";
 import { db, schema } from "hub:db";

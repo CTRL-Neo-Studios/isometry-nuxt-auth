@@ -2,16 +2,16 @@
 
 `@type32/isometry-nuxt-auth` is a headless Nuxt preset for database-backed email/password sign-in. It installs Nuxt Better Auth after NuxtHub. No separate identity service or handwritten auth config files are required.
 
-## Install
+## Quick start
 
-Use Nuxt 4.7.1 or newer in the 4.x series and Node 24.11+ on the 24.x line. In a Nuxt app using Bun:
+Use Nuxt 4.7.1+ (4.x) and Node 24.11+ (24.x). Isometry is not published yet. [Build the tarball](#develop-this-module) and install it from your Nuxt app:
 
 ```sh
-bun add @type32/isometry-nuxt-auth @nuxthub/core@0.10.16 better-auth@1.7.29 drizzle-orm @libsql/client
+bun add ./type32-isometry-nuxt-auth-0.1.0.tgz @nuxthub/core@0.10.16 better-auth@1.7.29 drizzle-orm@0.45.4 @libsql/client
 bun add -d auth@1.7.29 drizzle-kit
 ```
 
-Keep the `auth` schema CLI and `better-auth` at the same exact version. For PostgreSQL install `postgres` instead of `@libsql/client`, set `DATABASE_URL`, and use `hub: { db: { dialect: 'postgresql', driver: 'postgres-js' } }`.
+Keep `auth` and `better-auth` at the same exact version. This example enables registration to let you create the first account. Keep a private installation off the public network during setup.
 
 ```ts
 // nuxt.config.ts
@@ -19,12 +19,32 @@ export default defineNuxtConfig({
 	modules: ["@nuxthub/core", "@type32/isometry-nuxt-auth"],
 	hub: { db: "sqlite" },
 	isometry: {
-		providers: { credentials: true },
-		allowSignUp: true, // Enable only if anyone should be able to register.
-		mail: { from: "Accounts <accounts@example.org>" },
+		allowSignUp: true,
 	},
 });
 ```
+
+Copy [`.env.example`](./.env.example) to your app’s `.env`. Fill `NUXT_APP_SECRET` with the output of `openssl rand -hex 32` and start Mailpit on `127.0.0.1:1025`, or set your SMTP URL and sender. Then run:
+
+```sh
+bunx nuxt-db generate --name=auth
+bunx nuxt-db migrate
+bun run dev
+```
+
+In a component, get `const client = useAuthClient()` during setup. From browser event handlers call `client.signUp.email({ name, email, password })`, follow the email link, then call `client.signIn.email({ email, password })`. Check each result’s `error`. Use `useUserSession()` for SSR and browser state. See [the working form](./playground/app.vue).
+
+Protect APIs separately from page navigation:
+
+```ts
+// server/api/profile.get.ts
+export default defineEventHandler(async (event) => {
+	const { user } = await requireUserSession(event);
+	return { id: user.id, email: user.email };
+});
+```
+
+For a login-only app with existing verified users, remove the whole `isometry` block. Keep the modules, database, secret and site URL. Keep mail configured for password recovery. No evaluator, role tables or operator accounts are required.
 
 Public registration is **off by default** for both passwords and new OIDC accounts. Password sign-in requires a verified email even after registration closes. A verification link confirms mailbox access; it neither proves someone is human nor signs them in.
 
@@ -90,7 +110,7 @@ isometry: {
 }
 ```
 
-Roles and permissions require migrations on SQLite or PostgreSQL without read replicas. Policies alone require no tables. Install `@type32/nuxt-cs-utils@^2.2.3` for policies; you don't need to register its Nuxt module. Earlier evaluators can disagree about whether a failed check grants access.
+Roles and permissions require migrations on SQLite or PostgreSQL without read replicas. Policies alone require no tables. For policies install `@type32/nuxt-cs-utils` ^2.2.3, currently from the [local tarball](#develop-this-module). You don't need to register its Nuxt module. Version 2.2.2 can disagree about whether a failed check grants access.
 
 ```ts
 // Server handlers only; these are independent checks.
@@ -126,29 +146,36 @@ Use a signed-in operator session. `GET` lists rows. Send JSON with `Origin` matc
 | `/api/isometry/user-permissions` | `userId`, `permission`                                                                                                                                              |
 | `/api/isometry/role-permissions` | `roleId`, `permission` (requires both features)                                                                                                                     |
 
-## Database
+### Tessera-style resource check
 
-From the application directory:
-
-```sh
-bunx nuxt-db generate --name=auth
-bunx nuxt-db migrate
-bun run dev
-```
-
-Review and commit the generated migrations in `server/db/migrations`. Generate again after changing schema-affecting plugins. Apply pending migrations in the target environment before serving traffic. NuxtHub can also migrate automatically during dev/build; disable those options when deployment handles migrations separately. Use `#auth/schema` for the generated `user` table, not a second user schema.
-
-## Use native Better Auth APIs
-
-In a component, use `useUserSession()` for reactive SSR and browser state, `useSignIn('email')` and `useSignUp('email')` for forms, or `useAuthClient()` in a browser event handler. See [the playground](./playground/app.vue). Page meta controls navigation; enforce authentication on the server:
+The [playground bucket endpoint](./playground/server/api/buckets/[id].get.ts) uses two server-owned examples. In a storage app, look up the bucket by route ID, then check membership by **local user ID**. This example requires both an active editor relationship and a global `buckets.edit` grant. The bucket, membership data and storage operations belong to the app.
 
 ```ts
-// server/api/profile.get.ts
-export default defineEventHandler(async (event) => {
-	const { user } = await requireUserSession(event);
-	return { id: user.id, email: user.email };
-});
+import { gate, prerequisite } from "@type32/nuxt-cs-utils/runtime";
+
+type Bucket = { archived: boolean; editorIds: readonly string[] };
+const edit = defineAccessPolicy<Bucket>("bucket.edit", [
+	gate(
+		"active editor",
+		({ actor, resource }) => !resource.archived && resource.editorIds.includes(actor.id),
+	),
+	prerequisite("editing enabled", ({ actor }) => actor.hasPermission("buckets.edit")),
+]);
+
+// In the handler, after loading the bucket, before writing:
+await requireAccess(event, edit, bucket);
 ```
+
+On a 403 with `data.outcome === "prerequisite_missing"`, show “Ask an operator for buckets.edit, directly or through a role.” Use a generic denial for non-members. Keep checks in this order so non-members aren't prompted to request an unrelated grant. Never accept the actor or membership list from request JSON.
+
+## Migrations and recovery
+
+For PostgreSQL install `postgres` instead of `@libsql/client`, set `DATABASE_URL`, and use `hub: { db: { dialect: "postgresql", driver: "postgres-js" } }`. Use `#auth/schema` for the generated user table.
+
+- Back up the database before enabling or removing features. Run `bunx nuxt-db generate --name=access` in the app after changing schema-affecting options. Review and commit the migration and metadata in `server/db/migrations`. Apply with `bunx nuxt-db migrate` before serving traffic. Changing a role, grant, or permission ID alone doesn't need a migration.
+- NuxtHub also applies migrations during dev/build by default. Set `applyMigrationsDuringDev` and `applyMigrationsDuringBuild` to `false` in `hub.db` when deploying separately. If a migration fails, stop writes, restore the backup and matching build, and correct the migration before retrying.
+- Lost operator access? Verify the owner's identity out of band. Find the active, verified account's local `user.id`, correct `NUXT_ISOMETRY_ADMIN_USER_IDS` and restart every replica. Use password recovery or a previously linked identity for login. A role named `admin` cannot recover operator access.
+- If a signing secret was exposed, rotate it on all replicas, revoke database sessions and require fresh sign-in. If only a user password was lost, use the email reset flow instead of rotating the site secret.
 
 ## Override the preset
 
@@ -158,4 +185,23 @@ Use [Nuxt Better Auth configuration](https://better-auth.nuxt.dev/getting-starte
 
 ## Develop this module
 
-Until the evaluator patch is published, check out `client-server-utils` alongside this repository and run `bun install && bun run prepack` there. Run `vp install` here. Copy `.env.example` to `playground/.env`, generate a secret, start a local SMTP catcher and run `vp run dev`. The playground enables registration and administration and uses SQLite. Run `vp run dev:prepare` before `vp run test:types` and `vp test` on a fresh checkout. Tests start their own local SMTP and identity servers.
+Check out `client-server-utils` 2.2.3 alongside `isometry-nuxt-auth`. From the Isometry root:
+
+```sh
+(cd ../client-server-utils && bun install && bun pm pack)
+vp install
+vp run dev:prepare
+bun pm pack
+```
+
+Copy `type32-isometry-nuxt-auth-0.1.0.tgz` to the consuming app. For policies also copy `../client-server-utils/type32-nuxt-cs-utils-2.2.3.tgz` and run `bun add ./type32-nuxt-cs-utils-2.2.3.tgz` there.
+
+### Try the playground
+
+1. Copy `.env.example` to `playground/.env`, set a random secret, start Mailpit and run `vp run dev`. Open the exact `NUXT_PUBLIC_SITE_URL` origin. The playground uses SQLite with committed migrations. Don't expose its open registration publicly.
+2. Register and verify two accounts. Copy the first account's ID from **Account**, set `NUXT_ISOMETRY_ADMIN_USER_IDS='["that-local-id"]'` and restart. Sign in to separate browser profiles as operator and member.
+3. As the member, **Inspect studio** shows the missing permission. As operator, grant `buckets.inspect` directly, then retry as the member without signing in again. Revoke it. Create a role, edit its display name, grant the permission to the role and assign the member. **Inspect archive** remains denied. Remove the assignment to revoke access.
+4. Sign the member in on a second browser. Use **View active sessions** to revoke that session. Its next request to `/api/profile` should return 401. **Sign out everywhere** also ends the current session.
+5. For OIDC, register `/api/auth/callback/logto` under the playground origin. Set `PLAYGROUND_OIDC_ISSUER` and `PLAYGROUND_OIDC_CLIENT_ID` before starting dev or building, and `NUXT_ISOMETRY_OIDC_CLIENT_SECRET` on the server. Use **Link OIDC account** while signed in, or **Continue with OIDC** for standalone sign-in.
+
+Run `vp check`, `vp test`, `vp run test:types` and `vp run dev:build` before release. Tests start their own local mail and identity servers.

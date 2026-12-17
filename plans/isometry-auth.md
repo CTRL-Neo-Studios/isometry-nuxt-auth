@@ -1,6 +1,6 @@
 # Isometry Auth — first release plan
 
-**Package:** `@type32/isometry-nuxt-auth` · **Nuxt config:** `isometry` · **Status:** phases 1–3 complete
+**Package:** `@type32/isometry-nuxt-auth` · **Nuxt config:** `isometry` · **Status:** phases 1–4 complete
 
 A self-hosted Nuxt app should be able to start with local sign-in and add authorization without changing its identity model. A small app can stop at sessions. A community site can use roles alone. Tessera can combine instance grants with its own bucket memberships. None requires a CTRL account, Logto, an organization model, or a future Isometry ID service.
 
@@ -82,8 +82,8 @@ A `require` helper resolves the current active user and throws on failure. A pol
 
 ### 4. Validate the consuming developer experience
 
-- [ ] Demonstrate local login, OIDC setup, session revocation, role editing, direct grants and a resource policy in the playground. Show how an app explains a missing prerequisite without exposing an audit trace.
-- [ ] Replace starter documentation with the shortest working installation, feature recipes, custom config precedence, migration and recovery instructions. Include a Tessera-style example without changing Tessera.
-- [ ] Run `vp check`, `vp test`, `vp run test:types`, and `vp run dev:build` for release readiness. Verify the packed consumer and browser flows, including a direct request to a protected endpoint with no session.
+- [x] Demonstrate local login, OIDC setup, session revocation, role editing, direct grants and a resource policy in the playground. Show how an app explains a missing prerequisite without exposing an audit trace.
+- [x] Replace starter documentation with the shortest working installation, feature recipes, custom config precedence, migration and recovery instructions. Include a Tessera-style example without changing Tessera.
+- [x] Run `vp check`, `vp test`, `vp run test:types`, and `vp run dev:build` for release readiness. Verify the packed consumer and browser flows, including a direct request to a protected endpoint with no session.
 
 **Release gate:** A developer can remove all authorization options and still have a complete standalone login flow. Enabling one feature does not force them to learn or configure the others.

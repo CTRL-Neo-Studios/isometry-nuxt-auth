@@ -91,6 +91,7 @@ describe("local credentials", async () => {
 
 	it("requires mailbox control, handles duplicate registration and restores a verified session on SSR", async () => {
 		expect((await fetch("/api/profile")).status).toBe(401);
+		expect((await fetch("/api/buckets/studio")).status).toBe(401);
 		const body = { ...credentials, name: "Member" };
 		const signup = await post("sign-up/email", body);
 		expect(signup.status).toBe(200);
@@ -130,7 +131,15 @@ describe("local credentials", async () => {
 		const cookie = cookies(signin);
 		const headers = { cookie };
 		const profile = await fetch("/api/profile", { headers });
-		expect(await profile.json()).toMatchObject({ email });
+		expect(await profile.json()).toMatchObject({ email, operator: false });
+		for (const [bucket, outcome] of [
+			["studio", "prerequisite_missing"],
+			["archive", "denied"],
+		]) {
+			const response = await fetch(`/api/buckets/${bucket}`, { headers });
+			expect(response.status).toBe(403);
+			expect((await response.json()).data).toEqual({ outcome });
+		}
 		expect(await (await fetch("/", { headers })).text()).toContain(`Signed in as ${email}`);
 		expect((await fetch("/api/auth/admin/list-users", { headers })).status).toBe(403);
 		expect((await post("sign-out", {}, undefined, cookie)).ok).toBe(true);

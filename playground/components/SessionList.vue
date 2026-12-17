@@ -35,9 +35,10 @@ async function manage(action: "list" | "all" | "one", token?: string) {
 
 <template>
 	<section aria-label="Sessions">
+		<h2>Sessions</h2>
 		<button :disabled="busy" @click="manage('list')">View active sessions</button>
 		<p v-if="error" role="alert">{{ error }}</p>
-		<div v-for="item in sessions" :key="item.id">
+		<div v-for="item in sessions" :key="item.id" class="row">
 			{{ item.createdAt.toLocaleString() }}
 			<span v-if="session?.id === item.id">(current)</span>
 			<button v-else :disabled="busy" @click="manage('one', item.token)">Revoke</button>
