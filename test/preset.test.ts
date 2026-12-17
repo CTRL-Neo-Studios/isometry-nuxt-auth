@@ -10,7 +10,11 @@ import { preset, type PresetConfig } from "../src/runtime/preset";
 const config: PresetConfig = {
 	allowSignUp: false,
 	credentials: true,
-	smtpUrl: "",
+	smtpHost: "",
+	smtpPort: "",
+	smtpSecure: false,
+	smtpUser: "",
+	smtpPassword: "",
 	mailFrom: "test@example.com",
 	captchaSecret: "",
 	oidcClientSecret: "",
@@ -43,10 +47,16 @@ it("blocks registration by default and fails closed on missing or invalid mail s
 			body: { name: "Member", email: "member@example.com", password: randomUUID() },
 		}),
 	).rejects.toMatchObject({ body: { code: "EMAIL_PASSWORD_SIGN_UP_DISABLED" } });
-	expect(() => preset({ ...config, allowSignUp: true })).toThrow("NUXT_ISOMETRY_SMTP_URL");
-	expect(() => preset({ ...config, allowSignUp: true, smtpUrl: "https://example.com" })).toThrow(
-		"smtp://",
-	);
+	expect(() => preset({ ...config, allowSignUp: true })).toThrow("NUXT_ISOMETRY_SMTP_HOST");
+	const relay = { ...config, smtpHost: "mail.example.com" };
+	expect(() => preset({ ...relay, smtpHost: "https://example.com" })).toThrow("SMTP_HOST");
+	expect(() => preset({ ...relay, mailFrom: "" })).toThrow("MAIL_FROM");
+	for (const smtpPort of [0, 65536, 25.5, "invalid"]) {
+		expect(() => preset({ ...relay, smtpPort })).toThrow("SMTP_PORT");
+	}
+	expect(() => preset({ ...relay, smtpUser: "user" })).toThrow("SMTP_PASSWORD");
+	expect(() => preset({ ...relay, smtpPassword: "password" })).toThrow("SMTP_USER");
+	expect(preset(relay).emailAndPassword.sendResetPassword).toBeTypeOf("function");
 });
 
 it("requires server-side CAPTCHA approval on anonymous mail endpoints", async () => {
@@ -70,7 +80,8 @@ it("requires server-side CAPTCHA approval on anonymous mail endpoints", async ()
 	const auth = createAuth({
 		...config,
 		allowSignUp: true,
-		smtpUrl: "smtp://localhost:1025",
+		smtpHost: "localhost",
+		smtpPort: 1025,
 		captcha,
 		captchaSecret: secret,
 	});

@@ -24,7 +24,7 @@ export default defineNuxtConfig({
 });
 ```
 
-Copy [`.env.example`](./.env.example) to your app’s `.env`. Fill `NUXT_APP_SECRET` with the output of `openssl rand -hex 32` and start Mailpit on `127.0.0.1:1025`, or set your SMTP URL and sender. Then run:
+Copy [`.env.example`](./.env.example) to your app’s `.env`. Fill `NUXT_APP_SECRET` with the output of `openssl rand -hex 32` and start Mailpit on `127.0.0.1:1025`, or configure your SMTP relay and sender. Then run:
 
 ```sh
 bunx nuxt-db generate --name=auth
@@ -38,6 +38,9 @@ Protect APIs separately from page navigation:
 
 ```ts
 // server/api/profile.get.ts
+import { requireUserSession } from "#isometry/server";
+import { defineEventHandler } from "nuxt/server";
+
 export default defineEventHandler(async (event) => {
 	const { user } = await requireUserSession(event);
 	return { id: user.id, email: user.email };
@@ -52,7 +55,18 @@ Set `NUXT_APP_SECRET` to a persistent high-entropy value (for example, generate 
 
 ## Mail, verification and recovery
 
-Set `NUXT_ISOMETRY_SMTP_URL` in the server environment. Use `smtps://user:password@host:465` or `smtp://user:password@host:587` with STARTTLS. URL-encode credentials. For local testing, run a loopback SMTP catcher such as Mailpit and use `smtp://127.0.0.1:1025`; only loopback may use plaintext. Set `mail.from` or `NUXT_ISOMETRY_MAIL_FROM` to your verified sender. Keep the sender and relay configured for resends and recovery even when registration is closed.
+Configure the relay in the private server environment. Replace any previous SMTP URL with these fields:
+
+```dotenv
+NUXT_ISOMETRY_SMTP_HOST=smtp.example.com
+NUXT_ISOMETRY_SMTP_PORT=587
+NUXT_ISOMETRY_SMTP_SECURE=false
+NUXT_ISOMETRY_SMTP_USER=accounts@example.com
+NUXT_ISOMETRY_SMTP_PASSWORD=
+NUXT_ISOMETRY_MAIL_FROM="Isometry <accounts@example.com>"
+```
+
+Supply the username and password as-is, without URL encoding. Leave both blank for an unauthenticated relay. Use `false` for STARTTLS (default port 587) or `true` for implicit TLS (default port 465). Only loopback may use plaintext, for example Mailpit at `127.0.0.1` on port `1025` with `false`. Set `mail.from` or `NUXT_ISOMETRY_MAIL_FROM` to your verified sender. Keep mail configured for resends and password recovery after closing registration.
 
 - Public password registration without a configured relay and sender fails closed. Run the preset on a persistent Node server: delivery runs asynchronously, not in the request's response. Monitor the SMTP relay for failures. A bounced email leaves the account unverified.
 - Register with `client.signUp.email({ email, password, name })`, follow the link, then use `client.signIn.email({ email, password })`. An expired link requires `client.sendVerificationEmail({ email })`. Following a link again never creates a session.

@@ -1,14 +1,12 @@
 import type { BetterAuthOptions } from "better-auth";
 import { captcha } from "better-auth/plugins/captcha";
 import { administrationOptions } from "./administration";
-import { createMailer } from "./mail";
+import { createMailer, type MailConfig } from "./mail";
 import { oidcOptions, type OidcOptions } from "./oidc";
 
-export interface PresetConfig {
+export interface PresetConfig extends MailConfig {
 	credentials: boolean;
 	allowSignUp: boolean;
-	smtpUrl: string;
-	mailFrom: string;
 	administration: boolean;
 	adminUserIds: string[];
 	trustedIpHeader: string;
@@ -22,8 +20,8 @@ export function preset(config: PresetConfig, schemaOnly = false) {
 	// Nuxt Better Auth calls the factory with db: null while generating migrations, before runtime secrets exist.
 	const signUp = config.allowSignUp === true;
 	const mail =
-		!schemaOnly && config.credentials && (signUp || config.smtpUrl)
-			? createMailer(config.smtpUrl, config.mailFrom)
+		!schemaOnly && config.credentials && (signUp || config.smtpHost)
+			? createMailer(config)
 			: undefined;
 	if (
 		!Array.isArray(config.adminUserIds) ||

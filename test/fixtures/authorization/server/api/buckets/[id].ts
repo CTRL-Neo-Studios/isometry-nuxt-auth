@@ -1,4 +1,5 @@
 import { gate } from "@type32/nuxt-cs-utils/runtime";
+import { createError, defineEventHandler, getRouterParam } from "nuxt/server";
 
 const buckets = [
 	{ id: "first", editorId: "member", viewerId: "operator" },
@@ -19,7 +20,7 @@ const write = defineAccessPolicy<Bucket>("bucket.write", [
 export default defineEventHandler(async (event) => {
 	const id = getRouterParam(event, "id");
 	const bucket = buckets.find((item) => item.id === id);
-	if (!bucket) throw createError({ statusCode: 404 });
-	await requireAccess(event, event.method === "GET" ? read : write, bucket);
+	if (!bucket) throw createError({ status: 404 });
+	await requireAccess(event, event.req.method === "GET" ? read : write, bucket);
 	return { id: bucket.id };
 });

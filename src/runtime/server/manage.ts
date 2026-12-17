@@ -1,8 +1,14 @@
 import { permissions } from "#isometry/config";
-import { requireUserSession, useRuntimeConfig } from "#isometry/server";
+import { requireUserSession } from "#isometry/server";
 import { and, eq } from "drizzle-orm";
-import { createError, defineEventHandler, getHeader, getRequestURL, readBody, setHeader } from "h3";
 import { db, schema } from "hub:db";
+import {
+	createError,
+	defineEventHandler,
+	getRequestHeader,
+	readBody,
+	useRuntimeConfig,
+} from "nuxt/server";
 import { z } from "zod";
 import { actorFor } from "./authority";
 
@@ -33,12 +39,12 @@ const inherited = z.strictObject({ roleId: id, permission: z.enum(permissions) }
 function parse<T>(validator: z.ZodType<T>, body: unknown) {
 	const result = validator.safeParse(body);
 	if (!result.success)
-		throw createError({ statusCode: 400, statusMessage: "Invalid assignment or role" });
+		throw createError({ status: 400, statusText: "Invalid assignment or role" });
 	return result.data;
 }
 
 function forbidden(): never {
-	throw createError({ statusCode: 403, statusMessage: "Access denied" });
+	throw createError({ status: 403, statusText: "Access denied" });
 }
 
 async function mutate(
@@ -101,13 +107,13 @@ async function mutate(
 }
 
 export default defineEventHandler(async (event) => {
-	setHeader(event, "cache-control", "private, no-store");
+	event.res.headers.set("cache-control", "private, no-store");
 	const { user } = await requireUserSession(event);
-	const config = useRuntimeConfig(event);
+	const config = useRuntimeConfig();
 	const { adminUserIds } = config.isometry as { adminUserIds: string[] };
 	if (!Array.isArray(adminUserIds) || !adminUserIds.includes(user.id)) forbidden();
-	const route = getRequestURL(event).pathname.split("/").filter(Boolean).at(-1);
-	const { method } = event;
+	const route = event.url.pathname.split("/").filter(Boolean).at(-1);
+	const { method } = event.req;
 	if (method === "GET") {
 		switch (route) {
 			case "roles":
@@ -124,23 +130,24 @@ export default defineEventHandler(async (event) => {
 		!route ||
 		!(method === "POST" || method === "DELETE" || (method === "PATCH" && route === "roles"))
 	) {
-		throw createError({ statusCode: 405 });
+		throw createError({ status: 405 });
 	}
 	const site = config.public.siteUrl;
-	if (!site || getHeader(event, "origin") !== new URL(site).origin) forbidden();
-	if (getHeader(event, "content-type")?.split(";")[0]?.trim() !== "application/json")
-		throw createError({ statusCode: 415 });
+	const origin = typeof site === "string" ? URL.parse(site)?.origin : undefined;
+	if (!origin || getRequestHeader(event, "origin") !== origin) forbidden();
+	if (getRequestHeader(event, "content-type")?.split(";")[0]?.trim() !== "application/json")
+		throw createError({ status: 415 });
 	const actor = await actorFor(event);
 	const body = await readBody(event);
 	const rows = await mutate(route, method, body, actor).catch((error) => {
 		const cause = error.cause ?? error;
 		const code = cause.extendedCode ?? cause.code;
 		if (code === "23503" || code === "SQLITE_CONSTRAINT_FOREIGNKEY")
-			throw createError({ statusCode: 400, statusMessage: "Unknown user or role" });
+			throw createError({ status: 400, statusText: "Unknown user or role" });
 		if (code === "23505" || code === "SQLITE_CONSTRAINT_UNIQUE")
-			throw createError({ statusCode: 409 });
+			throw createError({ status: 409 });
 		throw error;
 	});
-	if (!rows.length) throw createError({ statusCode: method === "POST" ? 409 : 404 });
+	if (!rows.length) throw createError({ status: method === "POST" ? 409 : 404 });
 	return rows[0];
 });

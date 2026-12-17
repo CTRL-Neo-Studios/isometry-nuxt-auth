@@ -1,4 +1,10 @@
-import { addServerHandler, addServerImports, addTemplate, createResolver } from "@nuxt/kit";
+import {
+	addServerHandler,
+	addServerImports,
+	addTemplate,
+	createResolver,
+	resolveServerVariant,
+} from "@nuxt/kit";
 import type { Nuxt } from "@nuxt/schema";
 import { readPackageJSON } from "pkg-types";
 import { grantSchema } from "./grant-schema";
@@ -24,6 +30,22 @@ export async function setupAuthorization(options: AuthorizationOptions, nuxt: Nu
 		throw new Error(
 			"[isometry] Use boolean roles/policies and unique non-empty permission IDs.",
 		);
+	// Better Auth types its session helper against the native event on Nitro 2.
+	const imports = resolveServerVariant({ nitro2: "#imports", nuxt: "#imports/server" });
+	nuxt.options.alias["#isometry/server"] = addTemplate({
+		filename: "isometry/server.js",
+		write: true,
+		getContents: () => `export { requireUserSession } from "${imports}"`,
+	}).dst;
+	addTemplate({
+		filename: "isometry/server.d.ts",
+		write: true,
+		getContents: () => `import type { RequestEvent } from "nuxt/server"
+import type { AppSession, RequireSessionOptions } from "#nuxt-better-auth"
+export declare function requireUserSession(event: RequestEvent, options?: RequireSessionOptions): Promise<AppSession>
+`,
+	});
+
 	const grants = permissions.length > 0;
 	if (!roles && !grants && !policies) return;
 
@@ -43,18 +65,6 @@ export async function setupAuthorization(options: AuthorizationOptions, nuxt: Nu
 	});
 	nuxt.options.alias["#isometry/config"] = config.dst;
 
-	// App route types load the server sources too, but their #imports only contains client APIs.
-	nuxt.options.alias["#isometry/server"] = addTemplate({
-		filename: "isometry/server.js",
-		write: true,
-		getContents: () => `export { requireUserSession, useRuntimeConfig } from "#imports"`,
-	}).dst;
-	addTemplate({
-		filename: "isometry/server.d.ts",
-		write: true,
-		getContents: () =>
-			`export { requireUserSession, useRuntimeConfig } from "../types/nitro-imports"`,
-	});
 	if (policies) {
 		const { version } = await readPackageJSON("@type32/nuxt-cs-utils/runtime", {
 			url: nuxt.options.rootDir,

@@ -17,6 +17,7 @@
 		"test",
 		"vite.config.ts",
 		"playground/.nuxt/types/modules.d.ts",
+		"playground/.nuxt/types/nuxt-better-auth.d.ts",
 		"playground/.nuxt/types/nitro-nuxt.d.ts"
 	]
 }

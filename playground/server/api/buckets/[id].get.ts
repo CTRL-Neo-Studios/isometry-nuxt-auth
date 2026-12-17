@@ -1,4 +1,5 @@
 import { gate, prerequisite } from "@type32/nuxt-cs-utils/runtime";
+import { createError, defineEventHandler, getRouterParam } from "nuxt/server";
 
 // The app owns these example records. A grant doesn't unlock archived buckets.
 const buckets = [
@@ -11,10 +12,10 @@ const inspect = defineAccessPolicy<(typeof buckets)[number]>("bucket.inspect", [
 ]);
 
 export default defineEventHandler(async (event) => {
-	setHeader(event, "Cache-Control", "private, no-store");
+	event.res.headers.set("Cache-Control", "private, no-store");
 	const id = getRouterParam(event, "id");
 	const bucket = buckets.find((row) => row.id === id);
-	if (!bucket) throw createError({ statusCode: 404 });
+	if (!bucket) throw createError({ status: 404 });
 	await requireAccess(event, inspect, bucket);
 	return bucket;
 });

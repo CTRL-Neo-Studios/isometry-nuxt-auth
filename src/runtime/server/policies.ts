@@ -5,7 +5,7 @@ import {
 	type Permission,
 	type VerdictOutcome,
 } from "@type32/nuxt-cs-utils/runtime";
-import { createError, type H3Event } from "h3";
+import { createError, type RequestEvent } from "nuxt/server";
 import { actorFor, type Actor } from "./authority";
 
 interface Context<Resource> {
@@ -25,7 +25,7 @@ export function defineAccessPolicy<Resource>(
 }
 
 export async function checkAccess<Resource>(
-	event: H3Event,
+	event: RequestEvent,
 	policy: Policy<Resource>,
 	resource: NoInfer<Resource>,
 ): Promise<VerdictOutcome> {
@@ -35,13 +35,12 @@ export async function checkAccess<Resource>(
 }
 
 export async function requireAccess<Resource>(
-	event: H3Event,
+	event: RequestEvent,
 	policy: Policy<Resource>,
 	resource: NoInfer<Resource>,
 ) {
 	const outcome = await checkAccess(event, policy, resource);
-	if (outcome === "error")
-		throw createError({ statusCode: 500, statusMessage: "Access check failed" });
+	if (outcome === "error") throw createError({ status: 500, statusText: "Access check failed" });
 	if (outcome !== "granted")
-		throw createError({ statusCode: 403, statusMessage: "Access denied", data: { outcome } });
+		throw createError({ status: 403, statusText: "Access denied", data: { outcome } });
 }

@@ -1,4 +1,5 @@
 import { gate } from "@type32/nuxt-cs-utils/runtime";
+import { defineEventHandler } from "nuxt/server";
 
 const policy = defineAccessPolicy<{ id: string }>("private.policy", [
 	gate("private-clause", () => {

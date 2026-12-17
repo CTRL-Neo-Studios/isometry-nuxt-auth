@@ -34,8 +34,17 @@ describe("local credentials", async () => {
 	const dir = await mkdtemp(join(tmpdir(), "isometry-test-"));
 	const messages: string[] = [];
 	let rejected = false;
+	const smtpUser = "relay@example.com";
+	const smtpPassword = `raw%2F:@/${password}`;
 	const smtp = new SMTPServer({
-		disabledCommands: ["AUTH", "STARTTLS"],
+		disabledCommands: ["STARTTLS"],
+		allowInsecureAuth: true,
+		onAuth(auth, _session, done) {
+			if (auth.username !== smtpUser || auth.password !== smtpPassword) {
+				return done(new Error("Incorrect credentials"));
+			}
+			done(null, { user: auth.username });
+		},
 		hideSTARTTLS: true,
 		disableReverseLookup: true,
 		onRcptTo(address, _session, done) {
@@ -71,7 +80,11 @@ describe("local credentials", async () => {
 		env: {
 			NUXT_PUBLIC_SITE_URL: origin,
 			NUXT_BETTER_AUTH_SECRET: secret,
-			NUXT_ISOMETRY_SMTP_URL: `smtp://127.0.0.1:${address.port}`,
+			NUXT_ISOMETRY_SMTP_HOST: "127.0.0.1",
+			NUXT_ISOMETRY_SMTP_PORT: String(address.port),
+			NUXT_ISOMETRY_SMTP_SECURE: "false",
+			NUXT_ISOMETRY_SMTP_USER: smtpUser,
+			NUXT_ISOMETRY_SMTP_PASSWORD: smtpPassword,
 		},
 	});
 

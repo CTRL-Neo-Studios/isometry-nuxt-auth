@@ -1,12 +1,12 @@
 import { roles, permissions } from "#isometry/config";
 import { requireUserSession } from "#isometry/server";
 import { eq } from "drizzle-orm";
-import { createError, type H3Event } from "h3";
 import { db, schema } from "hub:db";
+import { createError, type RequestEvent } from "nuxt/server";
 
 type PermissionId = (typeof permissions)[number];
 const known = new Set<string>(permissions);
-const requests = new WeakMap<H3Event, Promise<Actor>>();
+const requests = new WeakMap<RequestEvent, Promise<Actor>>();
 
 export interface Actor {
 	readonly id: string;
@@ -15,7 +15,7 @@ export interface Actor {
 	meetsRank(rank: number): boolean;
 }
 
-async function loadActor(event: H3Event): Promise<Actor> {
+async function loadActor(event: RequestEvent): Promise<Actor> {
 	const {
 		user: { id },
 	} = await requireUserSession(event);
@@ -56,7 +56,7 @@ async function loadActor(event: H3Event): Promise<Actor> {
 	});
 }
 
-export function actorFor(event: H3Event) {
+export function actorFor(event: RequestEvent) {
 	let actor = requests.get(event);
 	if (!actor) {
 		actor = loadActor(event);
@@ -65,7 +65,7 @@ export function actorFor(event: H3Event) {
 	return actor;
 }
 
-export async function requireRole(event: H3Event, id: string, options?: { minimum: boolean }) {
+export async function requireRole(event: RequestEvent, id: string, options?: { minimum: boolean }) {
 	const actor = await actorFor(event);
 	if (actor.hasRole(id)) return;
 	if (options?.minimum) {
@@ -73,11 +73,11 @@ export async function requireRole(event: H3Event, id: string, options?: { minimu
 		const [target] = await db.select({ rank: role.rank }).from(role).where(eq(role.id, id));
 		if (target?.rank != null && actor.meetsRank(target.rank)) return;
 	}
-	throw createError({ statusCode: 403, statusMessage: "Access denied" });
+	throw createError({ status: 403, statusText: "Access denied" });
 }
 
-export async function requirePermission(event: H3Event, permission: PermissionId) {
+export async function requirePermission(event: RequestEvent, permission: PermissionId) {
 	if (!(await actorFor(event)).hasPermission(permission)) {
-		throw createError({ statusCode: 403, statusMessage: "Access denied" });
+		throw createError({ status: 403, statusText: "Access denied" });
 	}
 }

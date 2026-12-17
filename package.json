@@ -33,7 +33,6 @@
 	"dependencies": {
 		"@nuxt/kit": "^4.7.1",
 		"@nuxtjs/better-auth": "0.3.19",
-		"h3": "^1.15.11",
 		"jose": "^6.3.1",
 		"nodemailer": "^10.6.7",
 		"pkg-types": "^2.4.0",
